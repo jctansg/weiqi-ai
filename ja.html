@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Weiqi AI — 囲碁を AI と対戦</title>
+<meta name="description" content="9×9 と 13×13 のボードで囲碁（weiqi/baduk）を、OpenAI 互換モデルまたは内蔵のプレイアウトエンジンと対戦。利き、取る、コウ、パス、コミを含む面積得点 — すべての手を検証します。">
+<meta name="keywords" content="weiqi, weiqi game, baduk, AI weiqi, play weiqi online, weiqi engine, OpenAI weiqi, BYOK AI, private weiqi">
+<meta name="author" content="AIKit">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#f5eddf">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://jctansg.github.io/weiqi-ai/ja.html">
+<link rel="alternate" hreflang="en" href="https://jctansg.github.io/weiqi-ai/">
+<link rel="alternate" hreflang="zh" href="https://jctansg.github.io/weiqi-ai/zh.html">
+<link rel="alternate" hreflang="hi" href="https://jctansg.github.io/weiqi-ai/hi.html">
+<link rel="alternate" hreflang="es" href="https://jctansg.github.io/weiqi-ai/es.html">
+<link rel="alternate" hreflang="fr" href="https://jctansg.github.io/weiqi-ai/fr.html">
+<link rel="alternate" hreflang="id" href="https://jctansg.github.io/weiqi-ai/id.html">
+<link rel="alternate" hreflang="pt" href="https://jctansg.github.io/weiqi-ai/pt.html">
+<link rel="alternate" hreflang="ru" href="https://jctansg.github.io/weiqi-ai/ru.html">
+<link rel="alternate" hreflang="ar" href="https://jctansg.github.io/weiqi-ai/ar.html">
+<link rel="alternate" hreflang="ja" href="https://jctansg.github.io/weiqi-ai/ja.html">
+<link rel="alternate" hreflang="ko" href="https://jctansg.github.io/weiqi-ai/ko.html">
+<link rel="alternate" hreflang="vn" href="https://jctansg.github.io/weiqi-ai/vn.html">
+<link rel="alternate" hreflang="x-default" href="https://jctansg.github.io/weiqi-ai/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jctansg.github.io/weiqi-ai/ja.html">
+<meta property="og:title" content="Weiqi AI — 囲碁を AI と対戦">
+<meta property="og:description" content="9×9 と 13×13 のボードで囲碁（weiqi/baduk）を、OpenAI 互換モデルまたは内蔵のプレイアウトエンジンと対戦。利き、取る、コウ、パス、コミを含む面積得点 — すべての手を検証します。">
+<meta property="og:site_name" content="AIKit">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="ar_SA">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="vi_VN">
+<meta property="og:image" content="https://jctansg.github.io/weiqi-ai/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="Weiqi AI — a weiqi board in your browser, with a built-in engine or your own AI endpoint as the opponent">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Weiqi AI — 囲碁を AI と対戦">
+<meta name="twitter:description" content="9×9 と 13×13 のボードで囲碁（weiqi/baduk）を、OpenAI 互換モデルまたは内蔵のプレイアウトエンジンと対戦。利き、取る、コウ、パス、コミを含む面積得点 — すべての手を検証します。">
+<meta name="twitter:image" content="https://jctansg.github.io/weiqi-ai/og-image.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "url": "https://jctansg.github.io/weiqi-ai/ja.html",
+  "inLanguage": "ja",
+  "name": "Weiqi AI",
+  "description": "9×9 と 13×13 のボードで囲碁（weiqi/baduk）を、OpenAI 互換モデルまたは内蔵のプレイアウトエンジンと対戦。利き、取る、コウ、パス、コミを含む面積得点 — すべての手を検証します。",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "featureList": [
+    "Full weiqi rules — liberties, capture, ko, passes and area scoring with komi",
+    "9×9 and 13×13 boards with a built-in playout engine — no setup needed",
+    "Optional AI opponent via your own OpenAI-compatible endpoint",
+    "Every AI move validated against the legal move list",
+    "Private by default — everything stays in your browser"
+  ]
+}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23a1592c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%236f3617%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2211%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Ctext%20x%3D%2220%22%20y%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22serif%22%20font-size%3D%2221%22%20font-weight%3D%22700%22%20fill%3D%22%23f8ecd8%22%3E%E5%9B%B2%3C%2Ftext%3E%3C%2Fsvg%3E">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="bar">
+    <div class="brand">
+      <span class="seal" aria-hidden="true"><img class="sealImg" src="icon.svg" alt="" width="38" height="38"></span>
+      <span class="brandText">
+        <b data-i18n="brand.name">Weiqi AI</b>
+        <small id="brandSub">Weiqi · Baduk · Go</small>
+      </span>
+    </div>
+    <div class="barRight">
+      <button class="statusPill" id="statusPill" type="button" hidden title="AI settings" data-i18n-attr="title:status.pillTitle">
+        <i></i><span id="statusText">Local engine</span>
+      </button>
+      <button class="btn primary connectBtn" id="connectBtn" type="button" hidden>
+        <svg class="connectIco" viewBox="5 1 14 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+        <span class="connectTxt" data-i18n="connect.btn">Connect your AI</span><span class="connectShort">AI</span>
+      </button>
+      <div class="lang-select" id="langSelect">
+        <button class="lang-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+          <span class="lang-full">日本語</span><span class="lang-code">JA</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <ul class="lang-menu" role="listbox" hidden>
+          <li role="option" data-value="index.html" data-full="English" data-code="EN" aria-selected="false">English</li>
+          <li role="option" data-value="zh.html" data-full="中文" data-code="ZH" aria-selected="false">中文</li>
+          <li role="option" data-value="hi.html" data-full="हिन्दी" data-code="HI" aria-selected="false">हिन्दी</li>
+          <li role="option" data-value="es.html" data-full="Español" data-code="ES" aria-selected="false">Español</li>
+          <li role="option" data-value="fr.html" data-full="Français" data-code="FR" aria-selected="false">Français</li>
+          <li role="option" data-value="id.html" data-full="Bahasa Indonesia" data-code="ID" aria-selected="false">Bahasa Indonesia</li>
+          <li role="option" data-value="pt.html" data-full="Português" data-code="PT" aria-selected="false">Português</li>
+          <li role="option" data-value="ru.html" data-full="Русский" data-code="RU" aria-selected="false">Русский</li>
+          <li role="option" data-value="ar.html" data-full="العربية" data-code="AR" aria-selected="false">العربية</li>
+          <li role="option" data-value="ja.html" data-full="日本語" data-code="JA" aria-selected="true">日本語</li>
+          <li role="option" data-value="ko.html" data-full="한국어" data-code="KO" aria-selected="false">한국어</li>
+          <li role="option" data-value="vn.html" data-full="Tiếng Việt" data-code="VN" aria-selected="false">Tiếng Việt</li>
+        </ul>
+      </div>
+      <button class="shareBtn" id="shareBtn" type="button" data-i18n-attr="aria-label:nav.share;title:nav.share" aria-label="Share" title="Share">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <span class="shareTxt" data-i18n="nav.share">Share</span>
+      </button>
+      <button class="iconBtn" id="settingsBtn" type="button" aria-label="AI settings" title="AI settings" data-i18n-attr="aria-label:settings.aria;title:settings.aria" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M16 7h4M4 17h3M12 17h8"/><circle cx="13.5" cy="7" r="2.2"/><circle cx="9.5" cy="17" r="2.2"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="game">
+    <section class="boardCol">
+      <div class="boardShell">
+        <div class="board" id="board" aria-label="Weiqi board">
+          <svg class="grid" id="grid" aria-hidden="true"></svg>
+          <div id="coords"></div>
+          <div class="stones" id="stones"></div>
+          <div class="marks" id="marks"></div>
+        </div>
+
+        <div class="startOverlay" id="startOverlay">
+          <div class="startCard">
+            <p class="startKicker" data-i18n="start.kicker">Weiqi · Baduk · Go</p>
+            <h1 class="startTitle" data-i18n-html="start.titleHtml">Wood, stones,<br><em>and quiet space.</em></h1>
+            <div class="variantPicker" role="group" data-i18n-attr="aria-label:start.sizeAria" aria-label="Board size">
+              <button class="vChip on" type="button" data-size="9">
+                <b>9 × 9</b><small data-i18n="size.quick">quick game</small>
+              </button>
+              <button class="vChip" type="button" data-size="13">
+                <b>13 × 13</b><small data-i18n="size.long">a longer game</small>
+              </button>
+            </div>
+            <ul class="startRules" id="startRules">
+              <li data-i18n="start.rule1">Black plays first. Both sides place one stone on any empty point, then it is the other's turn.</li>
+              <li data-i18n="start.rule2">Stones joined along the lines share liberties. A group with none is captured and lifted off.</li>
+              <li data-i18n="start.rule3">Suicide and immediate ko recapture are illegal. Two passes end the game; area scoring, komi 7.5 to White.</li>
+            </ul>
+            <div class="startBtns">
+              <button class="btn primary" type="button" data-first="black" data-i18n="start.black">Black · you move first</button>
+              <button class="btn ghost" type="button" data-first="white" data-i18n="start.white">White · the AI opens</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="underBar">
+        <span class="badge" id="turnBadge" hidden data-i18n="badge.turn">Your turn</span>
+        <span id="hintLine" data-i18n="hint.tap">Tap an empty point to place a stone.</span>
+        <span class="libertyHint" id="libertyHint" hidden></span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <div class="turnHead">
+          <span class="turnDot" id="turnDot"></span>
+          <h2 id="turnChip" data-i18n="status.ready">Ready</h2>
+          <span class="turnSub" id="turnSub" data-i18n="status.choose">Choose a board</span>
+        </div>
+        <p class="capLine" id="capLine"><span id="capBlackLine"></span><span id="capWhiteLine"></span><span><span data-i18n="cap.komi">Komi</span> <b>7.5</b></span></p>
+        <p class="thought" id="thought" hidden></p>
+        <div class="actions">
+          <button class="btn ghost" id="undoBtn" type="button" disabled data-i18n="undo.btn">Undo</button>
+          <button class="btn ghost" id="passBtn" type="button" disabled data-i18n="pass.btn">Pass</button>
+          <button class="btn ghost" id="newBtn" type="button" data-i18n="new.btn">New game</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardHead"><h3 data-i18n="moves.title">Moves</h3><span id="moveCount">0</span></div>
+        <ol class="mvList" id="moveList"></ol>
+      </div>
+
+      <div class="card aiCard">
+        <div class="cardHead"><h3 data-i18n="ai.title">AI opponent</h3><span id="aiBadge" data-i18n="ai.badgeLocal">Local</span></div>
+        <p class="aiLine" id="aiLine"></p>
+        <button class="linkBtn" id="aiSettingsBtn" type="button" data-i18n="ai.settingsBtn">AI settings</button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="wrap footBar">
+  <div class="footIcons">
+    <button class="footIcon" id="footShare" type="button" data-i18n-attr="aria-label:foot.share;title:foot.share" aria-label="Share" title="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+    <button class="footIcon" data-contact-open type="button" data-i18n-attr="aria-label:foot.contact;title:foot.contact" aria-label="Contact" title="Contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></button>
+    <a class="footIcon" href="https://github.com/jctansg" target="_blank" rel="noopener" data-i18n-attr="aria-label:foot.gh;title:foot.gh" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.69 1.25 3.34.95.11-.74.4-1.25.72-1.53-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></a>
+  </div>
+</footer>
+
+<!-- AI settings -->
+<div class="sheet" id="settingsSheet" hidden>
+  <div class="sheetBackdrop" data-close-settings></div>
+  <form class="sheetPanel" id="settingsForm" novalidate>
+    <div class="sheetHead">
+      <div>
+        <h2 data-i18n="settings.title">AI settings</h2>
+        <p data-i18n="settings.sub">Any OpenAI-compatible chat completions API: OpenAI, OpenRouter, Groq, LM Studio, Ollama, vLLM…</p>
+      </div>
+      <button class="closeBtn" type="button" data-close-settings aria-label="Close settings" data-i18n-attr="aria-label:settings.closeAria">✕</button>
+    </div>
+
+    <div class="field">
+      <label for="cfgUrl"><span data-i18n="settings.url">Base URL</span> <span>https://…</span></label>
+      <input class="input" id="cfgUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1">
+      <p class="hintLine"><span data-i18n="settings.resolved">Resolved endpoint:</span> <code id="cfgResolved">—</code></p>
+    </div>
+
+    <div class="field">
+      <label for="cfgKey"><span data-i18n="settings.key">API key</span> <span data-i18n="settings.keyNote">stored in this browser</span></label>
+      <div class="keyRow">
+        <input class="input" id="cfgKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
+        <button class="btn ghost" id="toggleKey" type="button" data-i18n="settings.show">Show</button>
+      </div>
+      <p class="hintLine" data-i18n="settings.keyHint">Leave blank for local servers that need no auth.</p>
+    </div>
+
+    <div class="field">
+      <label for="cfgModel"><span data-i18n="settings.model">Model</span> <span data-i18n="settings.modelNote">exact id</span></label>
+      <div class="keyRow">
+        <input class="input" id="cfgModel" type="text" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini">
+        <button class="btn ghost" id="fetchModels" type="button" data-i18n="settings.list">List</button>
+      </div>
+      <div class="modelChips" id="modelChips" hidden></div>
+    </div>
+
+    <div class="field">
+      <label for="cfgTemp"><span data-i18n="settings.temp">Temperature</span> <span data-i18n="settings.tempNote">how boldly it plays</span></label>
+      <div class="sliderRow">
+        <input id="cfgTemp" type="range" min="0" max="1.2" step="0.05" value="0.3">
+        <span class="sliderVal" id="cfgTempVal">0.30</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="switch" for="cfgUndoAi">
+        <input id="cfgUndoAi" type="checkbox">
+        <span class="switchTrack"><span class="switchThumb"></span></span>
+        <span class="switchText">
+          <b data-i18n="settings.undoLabel">Undo AI moves</b>
+          <small data-i18n="settings.undoDesc">Off — Undo rewinds your move and the AI's reply together. On — Undo steps back one move at a time, including the AI's, and the AI thinks again if the turn falls to it.</small>
+        </span>
+      </label>
+    </div>
+
+    <div class="sheetFoot">
+      <button class="btn ghost" id="testConn" type="button" data-i18n="settings.test">Test connection</button>
+      <button class="btn primary" type="submit" data-i18n="settings.save">Save settings</button>
+      <div class="testResult" id="testResult"></div>
+    </div>
+
+    <p class="privacy" data-i18n-html="settings.privacyHtml"><b>Privacy:</b> this page has no backend. Your API key is saved in this browser's localStorage and sent only to the endpoint you enter. <b>Every AI move is checked</b> against the legal move list — an illegal move is refused and the model is asked again.</p>
+  </form>
+</div>
+
+<!-- end of game -->
+<div class="sheet" id="endDialog" hidden>
+  <div class="sheetBackdrop" data-close-end></div>
+  <div class="endPanel" role="dialog" aria-modal="true" aria-labelledby="endHeadline">
+    <p class="endKicker" id="endKicker">Two passes</p>
+    <h2 id="endHeadline">You win</h2>
+    <p class="endBody" id="endBody"></p>
+    <div class="endActions">
+      <button class="btn ghost" id="endClose" type="button" data-i18n="end.close">Close</button>
+      <button class="btn primary" id="endNew" type="button" data-i18n="end.new">Play again</button>
+    </div>
+    <p class="endHint" id="endHint" data-i18n="end.hint">Close to study the final position.</p>
+  </div>
+</div>
+
+
+<!-- contact -->
+<div class="sheet" id="contactSheet" hidden>
+  <div class="sheetBackdrop" data-close-contact></div>
+  <form class="sheetPanel contactPanel" id="contactForm" novalidate>
+    <div class="sheetHead">
+      <div>
+        <h2 data-i18n="contact.title">Contact</h2>
+      </div>
+      <button class="closeBtn" type="button" data-close-contact aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <label class="cField"><span data-i18n="contact.name">Name</span>
+      <input class="input" id="cfName" name="name" type="text" required maxlength="100" autocomplete="name">
+    </label>
+    <label class="cField"><span data-i18n="contact.email">Email</span>
+      <input class="input" id="cfEmail" name="email" type="email" required maxlength="200" autocomplete="email">
+    </label>
+    <label class="cField"><span data-i18n="contact.message">Message</span>
+      <textarea class="input" id="cfMessage" name="message" rows="5" required minlength="10" maxlength="5000"></textarea>
+    </label>
+    <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="btn primary cSend" id="cfSend" type="submit"><span data-i18n="contact.send">Send</span></button>
+    <p class="cStatus" id="contactStatus" role="status" hidden></p>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+<script>
+  // Register the service worker so the app shell and fonts are cached
+  // and the page keeps working without an internet connection. AI calls
+  // still go straight to the user's own endpoint.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
