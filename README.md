@@ -1,6 +1,6 @@
 # Weiqi AI
 
-Play weiqi (baduk) against a built-in playout engine or your own AI. Every AI move is validated against the legal move list, so a weak model can never make an illegal move.
+Play weiqi, baduk or go against a built-in playout engine or your own AI. Every AI move is validated against the legal move list, so a weak model can never make an illegal move.
 
 **Live:** https://jctansg.github.io/weiqi-ai/
 
