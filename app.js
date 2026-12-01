@@ -34,6 +34,11 @@ const SIZES={9:{n:9,komi:7.5,label:'9 × 9'},13:{n:13,komi:7.5,label:'13 × 13'}
 
 /* neighbour tables per board size */
 const NBTAB={};
+/**
+ * Adjacent-point indices for every intersection on an n×n board.
+ * @param {number} n - board size (9 or 13)
+ * @returns {Array<Array<number>>} nb[i] = neighbour indices of point i; cached in NBTAB
+ */
 function nb(n){
   if(NBTAB[n]) return NBTAB[n];
   const out=[];
@@ -51,19 +56,47 @@ function nb(n){
 
 /* Reusable scratch buffers avoid allocating arrays for every group walk. */
 const BUF={};
+/**
+ * Shared scratch arrays for flood-fill group walks; stamp-based marking
+ * avoids clearing them between calls.
+ * @param {number} n - board size
+ * @returns {{seen:Int32Array,lib:Int32Array,stack:Int32Array,stamp:number}} scratch state
+ */
 function buf(n){
   if(!BUF[n]) BUF[n]={seen:new Int32Array(n*n),lib:new Int32Array(n*n),stack:new Int32Array(n*n),stamp:0};
   return BUF[n];
 }
 const tmpGroup=[];
 
+/**
+ * Localized name of a stone colour.
+ * @param {number} c - 1 black, 2 white
+ * @returns {string} translated colour name
+ */
 function colorName(c){ return c===1?t('color.black'):t('color.white'); }
+/**
+ * Convert a point index to coordinates like "D4" (I is skipped).
+ * @param {number} i - point index (row-major)
+ * @param {number} n - board size
+ * @returns {string} human-readable point name
+ */
 function pointName(i,n){
   const x=i%n, y=(i/n)|0;
   return LETTERS[x]+(n-y);
 }
+/**
+ * String key of a cells array, used as the ko/superko repetition hash.
+ * @param {Int8Array} cells - board contents
+ * @returns {string} compact board key
+ */
 function keyOf(cells){ return cells.join(''); }
 
+/**
+ * Fresh game state: empty board, Black to move, history seeded with the
+ * initial position so the first key compares correctly for ko checks.
+ * @param {number} n - board size (9 or 13)
+ * @returns {object} state {n,cells,turn,passes,hist,komi,captures}
+ */
 function initialState(n){
   const cells=new Int8Array(n*n);
   const key=keyOf(cells);
@@ -71,6 +104,15 @@ function initialState(n){
 }
 
 /* fill tmpGroup with the group at i; return its liberty count */
+/**
+ * Flood-fill the connected group containing i, collecting its stones into
+ * tmpGroup and counting distinct empty neighbours (liberties).
+ * @param {Int8Array} cells - board contents
+ * @param {number} n - board size
+ * @param {number} i - seed point index of the group
+ * @returns {number} liberty count of the group
+ * @sideeffect fills the shared tmpGroup array
+ */
 function groupAt(cells,n,i){
   const b=buf(n), nbz=nb(n);
   /* stamp marks visited stones/libs without clearing the shared arrays. */
@@ -92,6 +134,13 @@ function groupAt(cells,n,i){
   return libs;
 }
 
+/**
+ * Flood-fill from i and clear every stone of that group from cells.
+ * @param {Int8Array} cells - board contents (mutated)
+ * @param {number} n - board size
+ * @param {number} i - seed point index
+ * @returns {number} number of stones removed
+ */
 function removeGroup(cells,n,i){
   const b=buf(n), nbz=nb(n);
   const stamp=++b.stamp, seen=b.seen, stack=b.stack;
@@ -111,6 +160,18 @@ function removeGroup(cells,n,i){
 }
 
 /* a real move: returns null on success-bookkeeping, or {err} */
+/**
+ * Test-play a stone at i on a state-like object without committing:
+ * captures enemy groups with no liberties, then rejects suicide (own group
+ * still liberty-less) and simple ko (position repeats hist[0]).
+ * @param {object} st - state-like {n,cells,hist,...}; cells may be a clone
+ * @param {number} i - target point index
+ * @param {number} color - 1 black, 2 white
+ * @returns {?{taken:number[],key:string}} null if illegal;
+ *   {err:'off'|'occupied'|'suicide'|'ko'} on rejection;
+ *   {taken,key} on success — cells restored on rejection but left mutated
+ *   on success (caller must undo or treat as tentative)
+ */
 function tryPlay(st,i,color){
   const n=st.n, cells=st.cells;
   if(i<0||i>=n*n) return {err:'off'};
@@ -145,6 +206,16 @@ function tryPlay(st,i,color){
 }
 
 /* playMove records enough state for exact undo, including ko history. */
+/**
+ * Commit a legal move to the live game state and record a snapshot for
+ * exact undo: turn, pass count, captures, and ko history.
+ * @param {object} st - live game state (mutated)
+ * @param {number} i - point index
+ * @param {number} color - mover (1 black, 2 white)
+ * @returns {?object} null if illegal; else {taken, undo} where undo()
+ *   restores the board and state to before the move
+ * @sideeffect mutates st (cells, turn, passes, hist, captures)
+ */
 function playMove(st,i,color){
   const res=tryPlay(st,i,color);
   if(!res||res.err) return null;
@@ -168,6 +239,15 @@ function playMove(st,i,color){
 }
 
 /* fast capture for playouts: returns captured count, or -1 if illegal */
+/**
+ * Playout-fast variant of tryPlay: applies the move directly to cells,
+ * skipping history/ko bookkeeping (random playouts don't need it).
+ * @param {Int8Array} cells - board contents (mutated on success)
+ * @param {number} n - board size
+ * @param {number} i - target point index
+ * @param {number} color - 1 black, 2 white
+ * @returns {number} captured stone count, or -1 if illegal (suicide/occupied)
+ */
 function playFast(cells,n,i,color){
   if(cells[i]) return -1;
   cells[i]=color;
@@ -183,6 +263,16 @@ function playFast(cells,n,i,color){
 }
 
 /* empty point surrounded by its own colour: not worth playing into */
+/**
+ * Heuristic eye test: true when an empty point is fully surrounded by one
+ * colour diagonally too — playing there fills your own eye. Used only to
+ * prune candidates; it is not a strict eye/territory detector.
+ * @param {Int8Array} cells - board contents
+ * @param {number} n - board size
+ * @param {number} i - empty point index
+ * @param {number} color - candidate player's colour
+ * @returns {boolean} true if the point looks like a self-eye
+ */
 function isEye(cells,n,i,color){
   if(cells[i]) return false;
   const around=nb(n)[i];
@@ -199,6 +289,14 @@ function isEye(cells,n,i,color){
   return total>0 ? own===total : true;
 }
 
+/**
+ * Build the ordered list of legal moves for a colour: all non-eye points
+ * that pass tryPlay on a cloned board, points adjacent to stones first.
+ * @param {object} st - game state (read-only; legality probes clone cells)
+ * @param {number} color - side to move
+ * @param {?number} limit - optional cap on sampled moves (random subset)
+ * @returns {number[]} point indices, touching-stone moves first
+ */
 function candidateMoves(st,color,limit){
   const n=st.n, out=[];
   const near=[];
@@ -227,6 +325,12 @@ function candidateMoves(st,color,limit){
 }
 
 /* Area scoring counts stones plus empty regions touching only one colour. */
+/**
+ * Area-score the position: each connected empty region counts toward the
+ * colour it touches exclusively; shared (neutral) regions count for neither.
+ * @param {object} st - state with .n and .cells (read-only)
+ * @returns {{black:number,white:number}} raw scores before komi
+ */
 function scoreArea(st){
   const n=st.n, cells=st.cells, nbz=nb(n);
   let black=0, white=0;
@@ -254,6 +358,15 @@ function scoreArea(st){
 }
 
 /* Random playouts approximate game value without a real search tree. */
+/**
+ * Play one random game to completion on a cloned board using playFast,
+ * then judge it by area score. Crude but unbiased enough for move ranking.
+ * @param {Int8Array} cells - board contents (mutated in place)
+ * @param {number} n - board size
+ * @param {number} turn - colour to move first (1 black, 2 white)
+ * @param {number} komi - White's komi bonus
+ * @returns {boolean} true if White (with komi) wins the playout
+ */
 function playout(cells,n,turn,komi){
   let passes=0, guard=0, color=turn;
   const limit=n*n*4;
@@ -273,6 +386,15 @@ function playout(cells,n,turn,komi){
 }
 
 /* Monte Carlo choice: sample random playouts for each candidate within budget. */
+/**
+ * Monte-Carlo move choice: sample random playouts for up to 24 candidates
+ * until the time/round budget runs out, then pick the highest win rate
+ * (ties favour the most-sampled candidate).
+ * @param {object} st - live game state (read-only; playouts clone cells)
+ * @param {number} [budget=700] - milliseconds of sampling allowed
+ * @returns {{pass:true}|{to:number,rate:number,plays:number}} chosen move
+ *   or a pass signal when no candidate has samples
+ */
 function aiChoose(st,budget){
   const n=st.n, color=st.turn, komi=st.komi;
   const cands=candidateMoves(st,color,24);
@@ -311,22 +433,48 @@ function aiChoose(st,budget){
 /* ------------------------------------------------------------------ *
  * Config (same conventions as the other aikit tools)
  * ------------------------------------------------------------------ */
+/** @returns {Element|null} first element matching selector s */
 const $=(s,r)=>(r||document).querySelector(s);
+/** @returns {Element[]} all elements matching selector s */
 const $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+/**
+ * HTML-escape a value for safe interpolation into markup.
+ * @param {*} s - value to escape (null/undefined become empty string)
+ * @returns {string} escaped HTML-safe string
+ */
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/**
+ * Promise-based delay.
+ * @param {number} ms - milliseconds to wait
+ * @returns {Promise<void>} resolves after the delay
+ */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 const LS_KEY='weiqi-ai';
 const DEFAULT_CFG={baseUrl:'',apiKey:'',model:'',temperature:0.3,undoAi:false};
 const S={cfg:Object.assign({},DEFAULT_CFG),size:9};
 
+/**
+ * Persist config and board size to localStorage.
+ * @sideeffect writes LS_KEY; silently ignores quota/serialization errors
+ */
 function saveCfg(){ try{ localStorage.setItem(LS_KEY,JSON.stringify({cfg:S.cfg,size:S.size})); }catch(e){} }
+/**
+ * Restore config and board size from localStorage, merged over defaults —
+ * stored JSON can be stale or hand-edited, so every field is re-validated.
+ * @sideeffect mutates S.cfg and S.size
+ */
 function loadCfg(){
   let d=null;
   try{ d=JSON.parse(localStorage.getItem(LS_KEY)||'null'); }catch(e){ d=null; }
   if(d && d.cfg) S.cfg=Object.assign({},DEFAULT_CFG,d.cfg);
   if(d && SIZES[d.size]) S.size=d.size;
 }
+/**
+ * Whether the configured endpoint is usable: base URL and model required,
+ * plus an API key unless the endpoint is a custom (non-OpenAI) host.
+ * @returns {boolean} true when a model request may be attempted
+ */
 function modelReady(){
   /* Custom endpoints may be keyless; OpenAI's hosted API requires a key. */
   const c=S.cfg;
@@ -334,6 +482,11 @@ function modelReady(){
   if(c.apiKey && c.apiKey.trim()) return true;
   return !/api\.openai\.com/i.test(c.baseUrl);
 }
+/**
+ * Normalize a user-pasted base URL into a .../chat/completions endpoint.
+ * @param {string} raw - configured baseUrl (may already end in /chat/completions)
+ * @returns {string} completions URL, or '' for empty input
+ */
 function resolveEndpoint(raw){
   let u=String(raw||'').trim().replace(/\s+/g,'');
   if(!u) return '';
@@ -342,12 +495,26 @@ function resolveEndpoint(raw){
   if(/\/v\d+[a-z0-9]*$/i.test(u)) return u+'/chat/completions';
   return u+'/v1/chat/completions';
 }
+/**
+ * Derive the /models listing URL from the configured base URL.
+ * @returns {string} models endpoint for the "fetch models" button
+ */
 function modelsEndpoint(){ return resolveEndpoint(S.cfg.baseUrl).replace(/\/chat\/completions$/i,'')+'/models'; }
+/**
+ * Build request headers for the configured endpoint.
+ * @param {object} cfg - config with optional apiKey
+ * @returns {object} headers; Authorization only when a key is set
+ */
 function authHeaders(cfg){
   const h={'Content-Type':'application/json'};
   if(cfg.apiKey && cfg.apiKey.trim()) h.Authorization='Bearer '+cfg.apiKey.trim();
   return h;
 }
+/**
+ * Map a fetch failure to a localized, user-friendly message.
+ * @param {*} err - thrown error or Error with .status
+ * @returns {string} localized description (timeout/unreachable/server/generic)
+ */
 function describeFetchError(err){
   if(err && err.name==='AbortError') return t('err.timeout');
   if(err && err.status) return err.message;
@@ -355,6 +522,14 @@ function describeFetchError(err){
   return (err && err.message) || t('err.generic');
 }
 
+/**
+ * POST a chat-completions request to the configured endpoint.
+ * @param {Array<{role:string,content:string}>} messages - chat messages
+ * @param {object} [opts] - {temperature,maxTokens} overrides
+ * @returns {Promise<string>} assistant message content (trimmed)
+ * @throws {Error} localized message on network failure, bad status, or
+ *   non-JSON/empty reply; aborts after 25 s via AbortController
+ */
 async function chat(messages,opts){
   opts=opts||{};
   const url=resolveEndpoint(S.cfg.baseUrl);
@@ -403,6 +578,7 @@ async function chat(messages,opts){
 /* ------------------------------------------------------------------ *
  * Game state
  * ------------------------------------------------------------------ */
+/* Game state: st is the rules state; the rest is UI/flow bookkeeping. */
 const G={
   n:9,
   st:initialState(9),
@@ -418,13 +594,24 @@ const G={
 };
 
 let aiTimer=null;
+/* index → DOM element for every stone on the board (drives capture fades). */
 const stoneEls=new Map();
 
+/**
+ * CSS class suffix for a stone colour.
+ * @param {number} c - 1 black, 2 white
+ * @returns {string} 'black' | 'white'
+ */
 function stoneName(c){ return c===1?'black':'white'; }
 
 /* ------------------------------------------------------------------ *
  * Board furniture
  * ------------------------------------------------------------------ */
+/**
+ * Star-point (hoshi) coordinates for a board size, as point indices.
+ * @param {number} n - board size (9, 13 or 19)
+ * @returns {number[]} point indices of the star points
+ */
 function starsFor(n){
   const out=[];
   if(n===9){
@@ -437,6 +624,11 @@ function starsFor(n){
   return out;
 }
 
+/**
+ * Rebuild the SVG grid, star points and coordinate labels for the current
+ * board size, then re-render all stones.
+ * @sideeffect rewrites #grid/#coords/#board markup and clears stoneEls
+ */
 function drawBoard(){
   const n=G.n, N=n+1;
   $('#board').style.setProperty('--nn',String(N));
@@ -467,6 +659,12 @@ function drawBoard(){
   renderStones(true);
 }
 
+/**
+ * Sync DOM stone elements with the board cells: create missing stones,
+ * mark vanished ones 'dead' for a fade-out, and reuse live elements.
+ * @param {boolean} instant - skip the 'enter' animation on creation
+ * @sideeffect mutates #stones DOM and the stoneEls map
+ */
 function renderStones(instant){
   const n=G.n, N=n+1, cells=G.st.cells;
   const live={};
@@ -492,6 +690,10 @@ function renderStones(instant){
   });
 }
 
+/**
+ * Draw (or clear) the marker on the last played point.
+ * @sideeffect rewrites #marks innerHTML from G.last
+ */
 function renderMarks(){
   const N=G.n+1;
   if(G.last<0){ $('#marks').innerHTML=''; return; }
@@ -499,6 +701,11 @@ function renderMarks(){
   $('#marks').innerHTML='<i class="mark" style="--x:'+x+';--y:'+y+'"></i>';
 }
 
+/**
+ * Refresh the turn chip, capture counts, button states, hint line and AI
+ * thought/note panel to match the current game state.
+ * @sideeffect rewrites several status/hint DOM nodes
+ */
 function renderStatus(){
   const dot=$('#turnDot'), chip=$('#turnChip'), sub=$('#turnSub');
   const st=G.st;
@@ -546,8 +753,18 @@ function renderStatus(){
   }
 }
 
+/**
+ * Move-list glyph for a stone colour.
+ * @param {number} c - 1 black, 2 white
+ * @returns {string} '●' for black, '◉' for white
+ */
 function glyph(c){ return c===1?'●':'◉'; }
 
+/**
+ * Render the move log as two-column rows (one row per pair of moves),
+ * auto-scrolling to the bottom.
+ * @sideeffect rewrites #moveList and #moveCount
+ */
 function renderLog(){
   const list=$('#moveList');
   if(!G.moves.length){
@@ -569,6 +786,11 @@ function renderLog(){
 }
 
 /* the player's own groups, with their stone lists and liberty points */
+/**
+ * List the human player's connected groups with their stones and liberty
+ * points — used only for the informational atari hint, not by the rules.
+ * @returns {Array<{stones:number[],libs:number[]}>} one entry per group
+ */
 function playerGroups(){
   const n=G.n, cells=G.st.cells, color=G.player, nbz=nb(n);
   const seen=new Uint8Array(n*n), groups=[];
@@ -593,6 +815,12 @@ function playerGroups(){
 
 /* subtle safety net: ring the player's groups in atari and, under the board,
    say how many liberties the tightest group has left. Purely informational. */
+/**
+ * Informational safety net: add an 'atari' ring class to stones of player
+ * groups with one liberty, and show a hint naming the tightest group's
+ * liberty points (or a quieter two-liberty note).
+ * @sideeffect mutates #libertyHint and stone element classes
+ */
 function renderLibertyHint(){
   const hint=$('#libertyHint');
   if(!hint) return;
@@ -630,6 +858,11 @@ function renderLibertyHint(){
   hint.hidden=true; hint.textContent=''; hint.className='libertyHint';
 }
 
+/**
+ * Re-render every board-facing panel (stones, marker, status, liberty hint,
+ * move log) after any state change.
+ * @sideeffect calls all render* functions
+ */
 function renderAll(){
   renderStones(false);
   renderMarks();
@@ -641,6 +874,11 @@ function renderAll(){
 /* ------------------------------------------------------------------ *
  * Playing
  * ------------------------------------------------------------------ */
+/**
+ * Convert a click/touch event to the nearest board point index.
+ * @param {MouseEvent|PointerEvent} ev - event with clientX/clientY
+ * @returns {number} point index, or -1 when outside the grid
+ */
 function pointFromEvent(ev){
   const n=G.n, N=n+1;
   /* Stones sit on intersections, so snap the click to the nearest grid point. */
@@ -653,6 +891,13 @@ function pointFromEvent(ev){
 }
 
 /* legality of a point without touching the live board */
+/**
+ * Legality probe for a point: like tryPlay but on a cloned board so the
+ * live state is never mutated.
+ * @param {number} i - point index
+ * @param {number} color - side to move
+ * @returns {?{taken:number[],key:string}|{err:string}} tryPlay-style result
+ */
 function checkPoint(i,color){
   const st=G.st;
   if(i<0||i>=G.n*G.n) return {err:'off'};
@@ -660,6 +905,12 @@ function checkPoint(i,color){
   return tryPlay({n:st.n,cells:st.cells.slice(),turn:color,hist:st.hist.slice(),passes:0,captures:[0,0,0]},i,color);
 }
 
+/**
+ * Attempt a human move at point i: validate, commit via playMove, log the
+ * move (with capture note), then hand off to the AI if needed.
+ * @param {number} i - point index from pointFromEvent (-1 = off-board)
+ * @sideeffect mutates G and the DOM; may start the AI turn
+ */
 function attemptPlay(i){
   if(i<0) return;
   const st=G.st, color=st.turn;
@@ -683,12 +934,23 @@ function attemptPlay(i){
   finishTurn();
 }
 
+/**
+ * After a move resolves, refresh status and schedule the AI's reply when
+ * the AI is to move.
+ * @sideeffect may arm the aiTimer via maybeAI
+ */
 function finishTurn(){
   if(G.over) return;
   renderStatus();
   maybeAI();
 }
 
+/**
+ * Record a pass for the side to move; two consecutive passes end the game.
+ * Hist is shifted to the current key so the ko window stays consistent.
+ * @param {boolean} byAI - true when the AI passed (affects the toast)
+ * @sideeffect mutates st and G.moves; may end the game
+ */
 function doPass(byAI){
   if(G.over) return;
   const st=G.st, who=st.turn;
@@ -717,6 +979,10 @@ function doPass(byAI){
   maybeAI();
 }
 
+/**
+ * Score the finished position (area + komi) and show the end-game dialog.
+ * @sideeffect sets G.over/G.winner and fills the end dialog DOM
+ */
 function endGame(){
   G.over=true;
   G.thinking=false;
@@ -745,6 +1011,11 @@ function endGame(){
 /* ------------------------------------------------------------------ *
  * AI
  * ------------------------------------------------------------------ */
+/**
+ * Schedule the AI's move when the AI is to move (short delay so fast
+ * playouts still feel human).
+ * @sideeffect arms aiTimer; no-op when it's not the AI's turn
+ */
 function maybeAI(){
   if(!G.started || G.over || G.thinking) return;
   if(G.st.turn===G.player) return;
@@ -752,6 +1023,13 @@ function maybeAI(){
   aiTimer=setTimeout(function(){ aiMove(); },380);
 }
 
+/**
+ * Produce and apply the AI's move: prefer the configured model endpoint
+ * (validated against legal moves, up to three re-asks inside
+ * requestModelMove), falling back to the built-in Monte-Carlo engine on
+ * any failure or illegal reply.
+ * @sideeffect mutates G (thinking/note/thought/moves/st) and the DOM
+ */
 async function aiMove(){
   if(!G.started || G.over || G.thinking || G.st.turn===G.player) return;
   G.thinking=true;
@@ -805,11 +1083,21 @@ async function aiMove(){
   attemptAIMove(idx);
 }
 
+/**
+ * Final legality gate for an AI-chosen point before committing it.
+ * @param {number} i - point index returned by the engine/model
+ * @returns {boolean} true when the point is a legal move now
+ */
 function certify(i){
   const check=checkPoint(i,G.st.turn);
   return !!(check && !check.err);
 }
 
+/**
+ * Commit an engine- or model-chosen AI move and continue the turn flow.
+ * @param {number} i - point index
+ * @sideeffect mutates G and st; passes instead when playMove rejects
+ */
 function attemptAIMove(i){
   const st=G.st, color=st.turn;
   const res=playMove(st,i,color);
@@ -828,6 +1116,11 @@ function attemptAIMove(i){
 /* ------------------------------------------------------------------ *
  * Asking the model
  * ------------------------------------------------------------------ */
+/**
+ * System prompt describing the weiqi rules and the required JSON reply
+ * format. Intentionally English regardless of UI language.
+ * @returns {string} system prompt for the chat endpoint
+ */
 function aiSystem(){
   return [
     'You are a strong weiqi (baduk) player.',
@@ -838,6 +1131,12 @@ function aiSystem(){
   ].join('\n');
 }
 
+/**
+ * Render the position as an ASCII board (X = black, O = white, . = empty)
+ * with column letters and descending rank numbers, for the model prompt.
+ * @param {object} st - game state (read-only)
+ * @returns {string} multi-line board text
+ */
 function boardText(st){
   const n=st.n;
   const rows=['    '+LETTERS.slice(0,n).split('').join(' ')+' '];
@@ -852,6 +1151,12 @@ function boardText(st){
   return rows.join('\n');
 }
 
+/**
+ * Build the user prompt for the model: board, captures, recent moves and
+ * the verbatim list of legal points to choose from.
+ * @param {number[]} legal - legal point indices from candidateMoves
+ * @returns {string} complete user prompt (English, per AI prompt policy)
+ */
 function aiPrompt(legal){
   const st=G.st, n=st.n;
   const mine=st.turn;
@@ -875,6 +1180,14 @@ function aiPrompt(legal){
   ].join('\n');
 }
 
+/**
+ * Leniently extract {move, thought} from a model reply: strips code fences,
+ * parses the first balanced JSON object, and falls back to regex-sniffing
+ * "pass" or a coordinate when no JSON is present.
+ * @param {string} raw - raw model response text
+ * @returns {{move:string,thought:string}} normalized move string and a
+ *   thought truncated to 180 chars
+ */
 function parseMoveReply(raw){
   const s=String(raw||'').replace(/```(?:json)?/gi,'');
   let obj=null;
@@ -900,6 +1213,13 @@ function parseMoveReply(raw){
   return {move:String(move||'').trim(),thought:String(thought||'').slice(0,180)};
 }
 
+/**
+ * Map a free-form move string ("D4", "pass") onto the legal-move list.
+ * @param {string} str - candidate move text
+ * @param {number[]} legal - legal point indices
+ * @returns {?{pass:true}|{to:number}} matched move, or null when the text
+ *   is unparseable or the point is not in the legal list
+ */
 function matchLegal(str,legal){
   const n=G.n;
   const s=String(str||'').trim();
@@ -913,6 +1233,14 @@ function matchLegal(str,legal){
   return legal.indexOf(idx)>=0 ? {to:idx} : null;
 }
 
+/**
+ * Ask the model for a move, re-asking up to three times when the reply is
+ * not a legal point (the rejected reply is fed back as an assistant turn).
+ * @param {number[]} legal - legal point indices
+ * @returns {Promise<?{move:object,thought:string}>} parsed+matched move and
+ *   thought, or null after three failures
+ * @throws {Error} propagates chat() failures to the caller's fallback
+ */
 async function requestModelMove(legal){
   const msgs=[
     {role:'system',content:aiSystem()+AI_LANG_NOTE},
@@ -936,6 +1264,10 @@ async function requestModelMove(legal){
 /* ------------------------------------------------------------------ *
  * New game / undo
  * ------------------------------------------------------------------ */
+/**
+ * Clear all game/flow state back to a fresh board (keeps G.n and config).
+ * @sideeffect resets G fields and hides the end dialog
+ */
 function resetBoardState(){
   clearTimeout(aiTimer);
   G.st=initialState(G.n);
@@ -949,6 +1281,11 @@ function resetBoardState(){
   $('#endDialog').hidden=true;
 }
 
+/**
+ * Switch board size; immediately re-draws when no game is in progress.
+ * @param {number} n - new board size (9 or 13)
+ * @sideeffect updates S.size, G.n/G.st, DOM chips and saved config
+ */
 function setSize(n){
   S.size=n;
   G.n=n;
@@ -961,6 +1298,10 @@ function setSize(n){
   saveCfg();
 }
 
+/**
+ * Reset to the pre-game start overlay with Black as the human player.
+ * @sideeffect full state reset + DOM updates
+ */
 function resetToStart(){
   resetBoardState();
   G.started=false;
@@ -970,6 +1311,11 @@ function resetToStart(){
   renderAll();
 }
 
+/**
+ * Start a new game with the human playing the chosen colour.
+ * @param {number} playerColor - 1 black (moves first), 2 white
+ * @sideeffect resets state, hides overlay, kicks off the AI if it opens
+ */
 function startGame(playerColor){
   resetBoardState();
   G.player=playerColor;
@@ -981,6 +1327,12 @@ function startGame(playerColor){
   if(G.st.turn!==G.player) maybeAI();
 }
 
+/**
+ * Undo the last move(s): with undoAi set, one ply; otherwise rewind to the
+ * player's previous turn so the AI's reply is replayed. Each move's
+ * recorded undo() restores board and ko history exactly.
+ * @sideeffect pops G.moves, mutates st, re-renders; may re-arm the AI
+ */
 function undo(){
   if(!G.started || G.thinking || !G.moves.length) return;
   clearTimeout(aiTimer);
@@ -1014,6 +1366,12 @@ function undo(){
  * Toast & settings
  * ------------------------------------------------------------------ */
 let toastTimer=null;
+/**
+ * Show a transient toast message, replacing any pending one.
+ * @param {string} msg - message text
+ * @param {number} [ms=2800] - display duration in milliseconds
+ * @sideeffect rewrites #toast text/class and resets its hide timer
+ */
 function toast(msg,ms){
   const el=$('#toast');
   el.textContent=msg;
@@ -1022,6 +1380,11 @@ function toast(msg,ms){
   toastTimer=setTimeout(function(){ el.classList.remove('show'); },ms||2800);
 }
 
+/**
+ * Reflect the current AI readiness into the header pill, badges and the
+ * settings/connect buttons.
+ * @sideeffect rewrites status/badge DOM nodes
+ */
 function syncAiLabels(){
   const ready=modelReady();
   const name=ready ? String(S.cfg.model||'AI') : t('status.local');
@@ -1036,6 +1399,10 @@ function syncAiLabels(){
     : t('ai.lineLocal');
 }
 
+/**
+ * Populate the settings sheet from current config and show it.
+ * @sideeffect fills form fields and unhides #settingsSheet
+ */
 function openSettings(){
   $('#cfgUrl').value=S.cfg.baseUrl||'';
   $('#cfgKey').value=S.cfg.apiKey||'';
@@ -1052,8 +1419,13 @@ function openSettings(){
   $('#toggleKey').textContent=t('settings.show');
   $('#settingsSheet').hidden=false;
 }
+/** Hide the settings sheet. @sideeffect sets #settingsSheet.hidden */
 function closeSettings(){ $('#settingsSheet').hidden=true; }
 
+/**
+ * Read the settings form into S.cfg, persist it, and refresh the UI.
+ * @sideeffect mutates S.cfg, localStorage and several DOM nodes
+ */
 function saveSettings(){
   S.cfg={
     baseUrl:$('#cfgUrl').value.trim()||DEFAULT_CFG.baseUrl,
@@ -1068,6 +1440,11 @@ function saveSettings(){
   toast(modelReady() ? t('toast.savedAI',{model:S.cfg.model}) : t('toast.savedLocal'));
 }
 
+/**
+ * Send a trivial "ready" prompt to the endpoint typed into the form
+ * (without saving it) and report success/failure in the sheet.
+ * @sideeffect temporarily swaps S.cfg, toggles the button, writes #testResult
+ */
 async function testConnection(){
   const btn=$('#testConn'), out=$('#testResult');
   const cfg={baseUrl:$('#cfgUrl').value.trim(),apiKey:$('#cfgKey').value,model:$('#cfgModel').value.trim(),temperature:0.2};
@@ -1094,6 +1471,11 @@ async function testConnection(){
   }
 }
 
+/**
+ * Fetch the endpoint's model list and render clickable chips that fill the
+ * model field.
+ * @sideeffect writes #modelChips and binds chip click handlers
+ */
 async function fetchModels(){
   const btn=$('#fetchModels'), box=$('#modelChips');
   btn.disabled=true;
@@ -1116,6 +1498,11 @@ async function fetchModels(){
 /* ------------------------------------------------------------------ *
  * Wiring & boot
  * ------------------------------------------------------------------ */
+/**
+ * Bind every UI control (settings, board clicks, buttons, dialogs, Escape
+ * key) to its handler.
+ * @sideeffect attaches event listeners; call once at boot
+ */
 function wire(){
   $('#settingsBtn').onclick=openSettings;
   $('#connectBtn').onclick=openSettings;
@@ -1179,6 +1566,7 @@ resetToStart();
     const langFull = langBtn.querySelector('.lang-full');
     const langCode = langBtn.querySelector('.lang-code');
     const curFile = location.pathname.split('/').pop() || 'index.html';
+    /** Mark the current page's language in the menu and update the button label. */
     const markLang = () => {
       langItems.forEach(li => {
         const on = li.dataset.value === curFile;
@@ -1186,6 +1574,7 @@ resetToStart();
         if (on) { langFull.textContent = li.dataset.full; langCode.textContent = li.dataset.code; }
       });
     };
+    /** Collapse the language dropdown. */
     const closeLang = () => { langMenu.hidden = true; langBtn.setAttribute('aria-expanded', 'false'); };
     markLang();
     langBtn.addEventListener('click', e => {
@@ -1200,6 +1589,7 @@ resetToStart();
   }
 
   /* ---------- Share ---------- */
+  /** Share the page via the Web Share API, falling back to copying the URL. */
   async function sharePage(){
     const data = { title: document.title, url: location.href };
     try {
@@ -1220,6 +1610,7 @@ resetToStart();
   const contactForm = document.getElementById('contactForm');
   const contactStatus = document.getElementById('contactStatus');
   const cfSend = document.getElementById('cfSend');
+  /** Hide the contact dialog. */
   function closeContact(){ if (contactSheet) contactSheet.hidden = true; }
   $$('[data-contact-open]').forEach(function(btn){
     btn.addEventListener('click', function(){
@@ -1237,6 +1628,7 @@ resetToStart();
   if (contactForm) contactForm.addEventListener('submit', async function(ev){
     ev.preventDefault();
     if (cfSend.disabled) return;
+    /** Show a validation/success/error line inside the contact dialog. */
     function status(msg, ok){
       contactStatus.hidden = false;
       contactStatus.textContent = msg;
