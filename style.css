@@ -500,7 +500,7 @@ html[dir="rtl"] .lang-menu{right:auto;left:0}
 
 
 /* ---------- footer icons + contact dialog ---------- */
-.footBar{padding-top:0}
+.footBar{padding-top:0;display:flex}
 .footIcons{margin-left:auto;display:flex;gap:22px}
 .footIcon{display:grid;place-items:center;width:36px;height:36px;color:var(--muted);background:none;border:none;padding:0;text-decoration:none;cursor:pointer;transition:color .18s}
 .footIcon:hover{color:var(--accent-2)}
